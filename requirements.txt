@@ -1,0 +1,11 @@
+moderngl==5.13.0
+glcontext==3.2.0
+numpy==1.26.4
+scipy==1.16.3
+opencv-python==4.11.0.86
+soundfile==0.13.1
+resvg-py==0.5.0
+fonttools==4.63.0
+shapely==2.1.2
+Pillow==12.2.0
+zstandard==0.25.0

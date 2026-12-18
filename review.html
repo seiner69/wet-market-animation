@@ -1,0 +1,59 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>菜市场 · 失控版 · 声音重制 · 逐帧审片</title>
+<style>
+:root{color-scheme:dark;--a:#fcea50;--r:#ff603b;--ink:#071d1c;--l:#31423c;--p:#fff5d8}
+*{box-sizing:border-box}body{background:#0c1918;color:var(--p);font:15px/1.5 "Microsoft Yahei",sans-serif;margin:0 auto;max-width:1610px;padding:0 3vw}header,footer,.tools,.stats{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--l);padding:24px 0 14px;margin-bottom:22px}h1{font-size:clamp(23px,2.4vw,40px);letter-spacing:1px;margin:0;font-weight:1000}h1 i{font-size:.52em;background:var(--a);color:#100d1a;padding:4px 10px;vertical-align:middle;margin-left:15px;display:inline-block;transform:rotate(-4deg)}small,footer,code{font:13px/1.6 Consolas,monospace;color:#a8c4b7}b{color:var(--a)}main{display:grid;grid-template-columns:minmax(0,1fr) minmax(232px,23%);gap:2vw}.screen{min-width:0}video{aspect-ratio:16/9;width:100%;display:block;background:black;cursor:pointer;outline:1px solid var(--l)}
+button,select{background:#182c2a;border:1px solid var(--l);border-radius:4px;color:var(--p);padding:9px 15px;font:inherit;cursor:pointer}button:hover,select:hover{border-color:var(--a)}#play{color:#150b1c;font-weight:900;background:var(--a);min-width:81px}.stats{font:16px Consolas,monospace}#frame{font-size:20px;color:var(--a)}#time{color:#b7ccc3}input{width:100%;accent-color:var(--r);cursor:pointer;margin:19px 0 14px}.commands{display:flex;gap:6px;flex-wrap:wrap} #loop[aria-pressed=true]{border-color:#fcea50;color:#fcea50;background:#35402b}h2{font-size:21px;margin:23px 0 6px}p{color:#d2e2d9;margin:3px 0 18px}.rail{min-height:0;height:clamp(440px,47vw,79vh);overflow:auto;scrollbar-color:#5e4d70 #191723;padding-right:8px}.rail button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:8px;margin-bottom:6px;background:transparent;border-color:transparent;border-bottom-color:var(--l);font-weight:700}.rail img{width:39%;border-radius:2px}.rail small{display:block;font-weight:400}.rail button.active{background:#412820;border-color:var(--r)}.rail button:hover{background:#1e3430}footer{border-top:1px solid var(--l);margin:15px 0;padding-top:14px}
+@media(max-width:850px){main{display:block}.rail{display:flex;gap:6px;height:auto;overflow-x:auto}.rail button{min-width:147px;display:block}.rail img{width:100%}body{padding:0 4vw}.commands button,select{padding:8px;font-size:14px}header{padding-top:16px;margin-bottom:13px}.stats{width:100%}}
+</style>
+<header><h1>菜市场 · 声音重制<i>逐帧审片</i></h1><small>24 FPS　/　864 帧　/　00′36″　/　<span id="chapters"></span></small></header>
+<main><div class="screen"><video id="vid" preload="auto" playsinline src="data:video/mp4;base64,FILM_DATA"></video>
+<input id="seek" type="range" min="0" max="863" value="0" aria-label="帧号">
+<div class="tools"><div class="commands"><button id="play">播放</button><button id="prev">上一帧</button><button id="next">下一帧</button><select id="speed" aria-label="速度"><option value=".25">¼ 速</option><option value=".5">½ 速</option><option value="1" selected>原速</option><option value="1.5">1.5 倍</option></select><button id="loop" aria-pressed="false">循环本段</button><button id="still">保存画面</button></div><div class="stats"><strong id="frame"></strong><span id="time"></span></div></div>
+<h2 id="title"></h2><p id="description"></p><code id="src"></code></div><nav class="rail" id="rail" aria-label="镜头"></nav></main>
+<footer><span>空格　播放或暂停　　 ← →　逐帧　　 Shift + ← →　前后 1 秒</span><span>离线审片 · 720p · 帧号从 0 起 · 时间码为分、秒、帧</span></footer>
+<script>
+const shots=/*SCENES*/[];
+const el=id=>document.getElementById(id),v=el("vid"),bar=el("seek"),rail=el("rail"),pad=(n,k=2)=>String(n).padStart(k,'0')
+const fps=24, total=Number(bar.max)+1
+el('chapters').textContent=shots.length+' 段'
+let frame=0,active=-1,looping=false,cycle=0;
+function show(n){
+ frame=Math.max(0,Math.min(total-1,Math.floor(n)));bar.value=frame
+ el("frame").textContent="F "+pad(frame,4)
+ const seconds=Math.floor(frame/fps)
+ el('time').textContent=[Math.floor(seconds/60),seconds%60,frame%fps].map(x=>pad(x)).join(':')
+ let s=shots.length-1;while(s>0&&shots[s][0]>frame)s--
+ if(active===s)return
+ if(active>=0)rail.children[active].classList.remove('active')
+ active=s;const item=rail.children[s];item.classList.add('active')
+ if(innerWidth>850){if(item.offsetTop+item.offsetHeight>rail.offsetTop+rail.scrollTop+rail.clientHeight||item.offsetTop<rail.offsetTop+rail.scrollTop)rail.scrollTop=item.offsetTop-rail.offsetTop-32}
+ else rail.scrollLeft=item.offsetLeft-rail.offsetLeft-20
+ el('title').textContent=pad(s+1)+'　'+shots[s][2];el('description').textContent=shots[s][3];el('src').textContent='F '+pad(shots[s][0],4)+' — '+pad((shots[s+1]?.[0]??total)-1,4)+'　/　'+shots[s][4]
+}
+function seek(n){v.pause();show(n);v.currentTime=(frame+.2)/fps}
+function toggle(){if(v.paused){if(frame===total-1)v.currentTime=0;v.play()}else v.pause()}
+shots.forEach(([start,thumb,title,desc,src,pic],i)=>{let b=document.createElement('button');b.innerHTML='<img alt="" src="'+pic+'"><span><small>'+pad(i+1)+' / F'+pad(start,4)+'</small>'+title+'</span>';b.onclick=()=>seek(start);rail.append(b)})
+function tick(){
+ if(v.paused)return
+ if(!v.seeking){
+  let n=Math.floor(v.currentTime*fps)
+  if(looping && n>=(shots[active+1]?.[0]??total)){n=shots[active][0];v.currentTime=(n+.15)/fps}
+  show(n)
+ }
+ cycle=requestAnimationFrame(tick)
+}
+el('loop').onclick=()=>{looping=!looping;el('loop').setAttribute('aria-pressed',String(looping))}
+el('still').onclick=async()=>{
+ v.pause()
+ if(v.seeking)await new Promise(ok=>v.addEventListener('seeked',ok,{once:true}))
+ if(!v.videoWidth)return
+ const canvas=document.createElement('canvas');canvas.width=v.videoWidth;canvas.height=v.videoHeight
+ canvas.getContext('2d').drawImage(v,0,0)
+ const link=document.createElement('a');link.download='菜市场_F'+pad(frame,4)+'.png';link.href=canvas.toDataURL('image/png');link.click()
+}
+v.onplay=()=>{cancelAnimationFrame(cycle);el('play').textContent='暂停';tick()};v.onpause=()=>{cancelAnimationFrame(cycle);el('play').textContent='播放';if(!v.seeking)show(v.currentTime*fps)};v.onended=()=>{if(looping){v.currentTime=(shots.at(-1)[0]+.15)/fps;v.play()}else show(total-1)}
+el('play').onclick=v.onclick=toggle;el('prev').onclick=()=>seek(frame-1);el('next').onclick=()=>seek(frame+1);bar.oninput=()=>seek(+bar.value);el('speed').onchange=e=>v.playbackRate=+e.target.value
+document.onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(e.code==='Space'){e.preventDefault();toggle()}if(['ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();seek(frame+(e.shiftKey?fps:1)*(e.code==='ArrowRight'?1:-1))}}
+show(0);
+</script></html>
